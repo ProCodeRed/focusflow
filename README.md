@@ -1,5 +1,11 @@
 # FocusFlow — AI Productivity Dashboard
 
+[![CI](https://github.com/ProCodeRed/focusflow/actions/workflows/ci.yml/badge.svg)](https://github.com/ProCodeRed/focusflow/actions/workflows/ci.yml)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=next.js&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Google Gemini](https://img.shields.io/badge/AI-Gemini%20%7C%20OpenAI%20%7C%20Groq%20%7C%20Ollama-6366f1)
+
 A full-stack portfolio showcase application combining **FastAPI**, **SQLAlchemy**, **PostgreSQL**, and **Next.js (App Router + TypeScript + Tailwind CSS)**. FocusFlow brings together deep-work focus timers, a drag-and-drop Kanban tasks board, smart notes with AI summarization, interactive habit streak tracking, CSV/Markdown exports, and a context-aware AI Productivity Assistant behind JWT authentication.
 
 ## Features
@@ -106,22 +112,23 @@ cd backend
 ./.venv/bin/python -m unittest discover -s tests -v
 ```
 
-## Deployment Checklist (GitHub + Render/Railway + Vercel)
+## Deployment Checklist (GitHub + Render + Vercel)
 
 1. **Push to GitHub**
    ```bash
-   git remote add origin https://github.com/<your-username>/focusflow.git
-   git branch -M main
    git push -u origin main
    ```
-   *(GitHub Actions will automatically run `.github/workflows/ci.yml` on every push and PR.)*
-2. **Backend + PostgreSQL (Render or Railway)**
-   - Provision a PostgreSQL 16 database and copy its `DATABASE_URL`.
-   - Deploy `backend/` with start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-   - Set env vars: `DATABASE_URL`, `SECRET_KEY` (strong random string), `CORS_ORIGINS=https://your-app.vercel.app`, and optionally `OPENAI_API_KEY`.
+   *(GitHub Actions automatically runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on every push and PR.)*
+2. **Backend + PostgreSQL (One-Click via `render.yaml`)**
+   - In [Render](https://render.com), click **New → Blueprint**, connect `ProCodeRed/focusflow`, and apply [`render.yaml`](render.yaml).
+   - It provisions a free **PostgreSQL** database (`focusflow-db`) and the **FastAPI** web service (`focusflow-api`) with `DATABASE_URL` and `SECRET_KEY` auto-wired.
+   - When prompted, set `GEMINI_API_KEY` (and leave `CORS_ORIGINS` ready to update after step 3).
 3. **Frontend (Vercel)**
-   - Import the repo with **Root Directory** set to `frontend`.
-   - Set env var: `NEXT_PUBLIC_API_URL=https://your-backend.onrender.com`.
+   - In [Vercel](https://vercel.com), import `ProCodeRed/focusflow` and set **Root Directory** to `frontend` (`vercel.json` is preconfigured).
+   - Set environment variable `NEXT_PUBLIC_API_URL` to your Render backend URL (e.g. `https://focusflow-api.onrender.com`).
+   - Copy your live Vercel URL (e.g. `https://focusflow.vercel.app`) back into Render's `CORS_ORIGINS` env var and redeploy `focusflow-api`.
+
+> **Tip:** Remember to keep your `GEMINI_API_KEY` strictly in Render/Vercel env vars or gitignored `backend/.env` — never commit it to GitHub.
 
 ## Key API Endpoints
 
