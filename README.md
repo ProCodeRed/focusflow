@@ -1,5 +1,7 @@
 # FocusFlow — AI Productivity Dashboard
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?logo=vercel&logoColor=white)](https://focusflowfrontend-seven.vercel.app)
+[![API Docs](https://img.shields.io/badge/API%20Docs-Render-46E3B7?logo=render&logoColor=black)](https://focusflow-api-0z44.onrender.com/docs)
 [![CI](https://github.com/ProCodeRed/focusflow/actions/workflows/ci.yml/badge.svg)](https://github.com/ProCodeRed/focusflow/actions/workflows/ci.yml)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=next.js&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)
@@ -7,6 +9,14 @@
 ![Google Gemini](https://img.shields.io/badge/AI-Gemini%20%7C%20OpenAI%20%7C%20Groq%20%7C%20Ollama-6366f1)
 
 A full-stack portfolio showcase application combining **FastAPI**, **SQLAlchemy**, **PostgreSQL**, and **Next.js (App Router + TypeScript + Tailwind CSS)**. FocusFlow brings together deep-work focus timers, a drag-and-drop Kanban tasks board, smart notes with AI summarization, interactive habit streak tracking, CSV/Markdown exports, and a context-aware AI Productivity Assistant behind JWT authentication.
+
+## Live Demo
+
+- **Web App (Vercel):** [https://focusflowfrontend-seven.vercel.app](https://focusflowfrontend-seven.vercel.app)
+- **REST API Docs (Render):** [https://focusflow-api-0z44.onrender.com/docs](https://focusflow-api-0z44.onrender.com/docs)
+- **Demo Account:** `demo@focusflow.dev` / `FocusFlow123!` *(or click **Try Live Demo** on the landing page)*
+
+> *Note: On Render's free tier, the first API request after a period of inactivity may take ~30–50 seconds to wake up.*
 
 ## Features
 
@@ -125,8 +135,8 @@ cd backend
    - When prompted, set `GEMINI_API_KEY` (and leave `CORS_ORIGINS` ready to update after step 3).
 3. **Frontend (Vercel)**
    - In [Vercel](https://vercel.com), import `ProCodeRed/focusflow` and set **Root Directory** to `frontend` (`vercel.json` is preconfigured).
-   - Set environment variable `NEXT_PUBLIC_API_URL` to your Render backend URL (e.g. `https://focusflow-api.onrender.com`).
-   - Copy your live Vercel URL (e.g. `https://focusflow.vercel.app`) back into Render's `CORS_ORIGINS` env var and redeploy `focusflow-api`.
+   - Set environment variable `NEXT_PUBLIC_API_URL` to your Render backend URL (`https://focusflow-api-0z44.onrender.com`).
+   - Copy your live Vercel URL (`https://focusflowfrontend-seven.vercel.app`) back into Render's `CORS_ORIGINS` env var and redeploy `focusflow-api`.
 
 > **Tip:** Remember to keep your `GEMINI_API_KEY` strictly in Render/Vercel env vars or gitignored `backend/.env` — never commit it to GitHub.
 
