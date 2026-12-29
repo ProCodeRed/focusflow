@@ -2,7 +2,9 @@ import json
 import math
 import re
 from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Optional
 
 import httpx
 
@@ -12,6 +14,105 @@ from .schemas import (
     InsightRecommendation,
     NoteSummaryResponse,
 )
+
+
+@dataclass
+class LLMProviderConfig:
+    name: str  # openai | gemini | groq | ollama
+    url: str
+    model: str
+    api_key: Optional[str] = None
+
+
+def resolve_llm_provider() -> Optional[LLMProviderConfig]:
+    choice = (settings.AI_PROVIDER or "auto").lower()
+    if choice == "local":
+        return None
+
+    candidates: dict[str, Optional[LLMProviderConfig]] = {
+        "openai": (
+            LLMProviderConfig(
+                name="openai",
+                url="https://api.openai.com/v1/chat/completions",
+                model=settings.OPENAI_MODEL,
+                api_key=settings.OPENAI_API_KEY,
+            )
+            if settings.OPENAI_API_KEY
+            else None
+        ),
+        "gemini": (
+            LLMProviderConfig(
+                name="gemini",
+                url="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                model=settings.GEMINI_MODEL,
+                api_key=settings.GEMINI_API_KEY,
+            )
+            if settings.GEMINI_API_KEY
+            else None
+        ),
+        "groq": (
+            LLMProviderConfig(
+                name="groq",
+                url="https://api.groq.com/openai/v1/chat/completions",
+                model=settings.GROQ_MODEL,
+                api_key=settings.GROQ_API_KEY,
+            )
+            if settings.GROQ_API_KEY
+            else None
+        ),
+        "ollama": (
+            LLMProviderConfig(
+                name="ollama",
+                url=f"{settings.OLLAMA_BASE_URL}/v1/chat/completions",
+                model=settings.OLLAMA_MODEL,
+                api_key=None,
+            )
+            if settings.OLLAMA_BASE_URL
+            else None
+        ),
+    }
+
+    if choice in candidates:
+        return candidates[choice]
+
+    for key in ("openai", "gemini", "groq", "ollama"):
+        if candidates[key] is not None:
+            return candidates[key]
+    return None
+
+
+async def call_llm_chat(
+    messages: list[dict[str, str]],
+    *,
+    temperature: float = 0.4,
+    json_mode: bool = False,
+    timeout: float = 25.0,
+) -> tuple[Optional[str], str]:
+    provider = resolve_llm_provider()
+    if provider is None:
+        return None, "local-smart"
+
+    headers: dict[str, str] = {"Content-Type": "application/json"}
+    if provider.api_key:
+        headers["Authorization"] = f"Bearer {provider.api_key}"
+
+    payload: dict = {
+        "model": provider.model,
+        "messages": messages,
+        "temperature": temperature,
+    }
+    if json_mode and provider.name in ("openai", "groq", "gemini"):
+        payload["response_format"] = {"type": "json_object"}
+
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.post(provider.url, headers=headers, json=payload)
+            resp.raise_for_status()
+            content = resp.json()["choices"][0]["message"]["content"].strip()
+            return content or None, provider.name
+    except Exception:
+        return None, "local-smart"
+
 
 STOPWORDS = {
     "the", "and", "for", "that", "this", "with", "from", "are", "was", "were",
@@ -59,7 +160,6 @@ def _local_summarize(title: str, content: str) -> NoteSummaryResponse:
     words = re.findall(r"[a-zA-Z0-9_'-]+", combined.lower())
     reading_time = max(1, math.ceil(len(words) / 200))
 
-    # Extract action items
     actions: list[str] = []
     for raw_line in content.splitlines():
         line = raw_line.strip()
@@ -76,7 +176,6 @@ def _local_summarize(title: str, content: str) -> NoteSummaryResponse:
         if len(actions) >= 5:
             break
 
-    # Extractive summary using word frequency scoring
     sentences = _split_sentences(content)
     if not sentences:
         summary = f'Short note titled "{title}". Add more details to generate a richer summary and extract action items.'
@@ -94,7 +193,6 @@ def _local_summarize(title: str, content: str) -> NoteSummaryResponse:
         top = sorted(sorted(scored, reverse=True)[:2], key=lambda item: item[1])
         summary = " ".join(item[2] for item in top)
 
-    # Suggest tag
     word_set = set(words)
     best_tag = "General"
     best_hits = 0
@@ -113,42 +211,47 @@ def _local_summarize(title: str, content: str) -> NoteSummaryResponse:
     )
 
 
+def _extract_json_block(text: str) -> dict:
+    try:
+        return json.loads(text)
+    except ValueError:
+        match = re.search(r"\{[\s\S]*\}", text)
+        if match:
+            return json.loads(match.group(0))
+        raise
+
+
 async def summarize_note(title: str, content: str) -> NoteSummaryResponse:
-    if not settings.OPENAI_API_KEY:
+    prompt = (
+        "You are a concise productivity assistant. Given a note title and body, return JSON with keys:\n"
+        '- "summary": 1-2 crisp sentences summarizing the core takeaway.\n'
+        '- "action_items": array of 0-5 concrete, imperative action items.\n'
+        '- "suggested_tag": one of ["Engineering", "Strategy", "Meeting", "Learning", "Personal", "General"].\n\n'
+        f"Title: {title}\nBody:\n{content[:4000]}"
+    )
+    raw, engine = await call_llm_chat(
+        [
+            {"role": "system", "content": "Respond strictly with valid JSON."},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.3,
+        json_mode=True,
+        timeout=20.0,
+    )
+    if not raw:
         return _local_summarize(title, content)
 
     try:
-        prompt = (
-            "You are a concise productivity assistant. Given a note title and body, return JSON with keys:\n"
-            '- "summary": 1-2 crisp sentences summarizing the core takeaway.\n'
-            '- "action_items": array of 0-5 concrete, imperative action items.\n'
-            '- "suggested_tag": one of ["Engineering", "Strategy", "Meeting", "Learning", "Personal", "General"].\n\n'
-            f"Title: {title}\nBody:\n{content[:4000]}"
+        data = _extract_json_block(raw)
+        fallback = _local_summarize(title, content)
+        words = re.findall(r"[a-zA-Z0-9_'-]+", content)
+        return NoteSummaryResponse(
+            summary=str(data.get("summary", "")).strip() or fallback.summary,
+            action_items=[str(x).strip() for x in data.get("action_items", []) if str(x).strip()][:5],
+            suggested_tag=str(data.get("suggested_tag", "General")).strip() or "General",
+            reading_time_minutes=max(1, math.ceil(len(words) / 200)),
+            engine=engine,
         )
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.post(
-                "https://api.openai.com/v1/chat/completions",
-                headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
-                json={
-                    "model": settings.OPENAI_MODEL,
-                    "response_format": {"type": "json_object"},
-                    "messages": [
-                        {"role": "system", "content": "Respond strictly with valid JSON."},
-                        {"role": "user", "content": prompt},
-                    ],
-                    "temperature": 0.3,
-                },
-            )
-            resp.raise_for_status()
-            data = json.loads(resp.json()["choices"][0]["message"]["content"])
-            words = re.findall(r"[a-zA-Z0-9_'-]+", content)
-            return NoteSummaryResponse(
-                summary=str(data.get("summary", "")).strip() or _local_summarize(title, content).summary,
-                action_items=[str(x).strip() for x in data.get("action_items", []) if str(x).strip()][:5],
-                suggested_tag=str(data.get("suggested_tag", "General")).strip() or "General",
-                reading_time_minutes=max(1, math.ceil(len(words) / 200)),
-                engine="openai",
-            )
     except Exception:
         return _local_summarize(title, content)
 
@@ -181,7 +284,6 @@ def generate_local_recommendations(
         f"with {best_day} standing out as your highest-volume day."
     )
 
-    # Recommendation 1: Protect peak focus window
     recs.append(
         InsightRecommendation(
             title=f"Block {peak_window} for deep work",
@@ -194,7 +296,6 @@ def generate_local_recommendations(
         )
     )
 
-    # Recommendation 2: Habit streak recovery or milestone
     at_risk = [h for h in habits if h.current_streak >= 3 and not h.completed_today]
     struggling = sorted(habits, key=lambda h: h.completion_rate_14d)[:1]
     if at_risk:
@@ -236,7 +337,6 @@ def generate_local_recommendations(
             )
         )
 
-    # Recommendation 3: Focus volume vs goal
     if goal_ratio < 75:
         gap = max(weekly_goal - weekly_focus_minutes, 0)
         sessions_needed = max(1, math.ceil(gap / 25))
@@ -264,7 +364,6 @@ def generate_local_recommendations(
             )
         )
 
-    # Recommendation 4: Smart Notes action extraction
     unsummarized = max(total_notes - notes_with_actions, 0)
     if unsummarized > 0:
         recs.append(
@@ -295,7 +394,8 @@ def generate_local_recommendations(
 
 
 def current_engine_label() -> str:
-    return "openai" if settings.OPENAI_API_KEY else "local-smart"
+    provider = resolve_llm_provider()
+    return provider.name if provider else "local-smart"
 
 
 def utc_now() -> datetime:

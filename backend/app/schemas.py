@@ -63,12 +63,15 @@ class NoteOut(BaseModel):
     updated_at: datetime
 
 
+AIEngineName = Literal["openai", "gemini", "groq", "ollama", "local-smart"]
+
+
 class NoteSummaryResponse(BaseModel):
     summary: str
     action_items: list[str]
     suggested_tag: str
     reading_time_minutes: int
-    engine: Literal["openai", "local-smart"]
+    engine: AIEngineName
 
 
 # --- Habits ---
@@ -167,7 +170,7 @@ class InsightRecommendation(BaseModel):
 
 
 class InsightsReportOut(BaseModel):
-    engine: Literal["openai", "local-smart"]
+    engine: AIEngineName
     productivity_score: int
     score_trend_delta: int
     headline: str
@@ -198,7 +201,7 @@ class DashboardOverviewOut(BaseModel):
     recent_notes: list[NoteOut]
     recent_sessions: list[FocusSessionOut]
     top_insights: list[InsightRecommendation]
-    insights_engine: Literal["openai", "local-smart"]
+    insights_engine: AIEngineName
 
 
 # --- Kanban Tasks ---

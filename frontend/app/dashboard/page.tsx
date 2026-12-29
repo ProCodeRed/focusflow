@@ -28,7 +28,7 @@ import { AppShell } from "@/components/AppShell";
 import { ProgressRing } from "@/components/ProgressRing";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/providers";
-import type { DashboardOverview } from "@/lib/types";
+import { formatAIEngineLabel, type DashboardOverview } from "@/lib/types";
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -268,7 +268,7 @@ export default function DashboardPage() {
                     className="text-[10px] font-medium uppercase tracking-wider px-2 py-0.5 rounded-full"
                     style={{ background: "var(--accent-soft)", color: "var(--accent-hover)" }}
                   >
-                    {data.insights_engine === "openai" ? "OpenAI" : "Smart Engine"}
+                    {formatAIEngineLabel(data.insights_engine)}
                   </span>
                 </div>
                 <div className="space-y-3 flex-1">

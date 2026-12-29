@@ -24,12 +24,29 @@ export interface Note {
   updated_at: string;
 }
 
+export type AIEngineName = "openai" | "gemini" | "groq" | "ollama" | "local-smart";
+
+export function formatAIEngineLabel(engine: string): string {
+  switch (engine) {
+    case "openai":
+      return "OpenAI";
+    case "gemini":
+      return "Google Gemini";
+    case "groq":
+      return "Groq LLM";
+    case "ollama":
+      return "Ollama Local LLM";
+    default:
+      return "Local Smart Engine";
+  }
+}
+
 export interface NoteSummaryResponse {
   summary: string;
   action_items: string[];
   suggested_tag: string;
   reading_time_minutes: number;
-  engine: "openai" | "local-smart";
+  engine: AIEngineName;
 }
 
 export interface HabitDayStatus {
@@ -98,7 +115,7 @@ export interface InsightRecommendation {
 }
 
 export interface InsightsReport {
-  engine: "openai" | "local-smart";
+  engine: AIEngineName;
   productivity_score: number;
   score_trend_delta: number;
   headline: string;
@@ -129,7 +146,7 @@ export interface DashboardOverview {
   recent_notes: Note[];
   recent_sessions: FocusSession[];
   top_insights: InsightRecommendation[];
-  insights_engine: "openai" | "local-smart";
+  insights_engine: AIEngineName;
 }
 
 export type TaskStatus = "todo" | "in_progress" | "done";

@@ -11,7 +11,7 @@ A full-stack portfolio showcase application combining **FastAPI**, **SQLAlchemy*
 - **Smart Notes + AI Summarizer** — Split-pane searchable note editor with tag filters, pinning, CRUD persistence, one-click AI summarization & action-item extraction, and **Markdown bundle export**.
 - **Habit Streaks Matrix** — Color-coded habits with weekly targets, current & longest streak calculation, an interactive 14-day toggle grid, and **CSV export**.
 - **AI Productivity Insights** — Productivity Score gauge with week-over-week delta, 14-day area chart, category breakdown donut chart, peak productivity hour & strongest day detection, prioritized recommendations, and editable daily focus goal.
-- **AI Productivity Assistant** — Persistent chat coach grounded in your real live focus logs, open tasks, streaks, and notes. Uses **OpenAI** (`gpt-4o-mini`) automatically when `OPENAI_API_KEY` is configured and falls back cleanly to a smart deterministic local engine otherwise.
+- **AI Productivity Assistant** — Persistent multi-turn chat coach grounded in your real live focus logs, open tasks, streaks, and notes. Auto-detects **OpenAI**, **Google Gemini (free tier)**, **Groq (free tier)**, or **local Ollama** when configured — and falls back cleanly to a smart deterministic local engine otherwise.
 - **Dark & Light Themes** — Refined Obsidian Slate dark default with a persisted Light Mode toggle.
 - **PostgreSQL + Docker + GitHub Actions CI** — `postgres:16-alpine` service with healthchecks in `docker-compose.yml`, SQLite zero-config fallback for local dev, and automated CI workflow for backend tests and frontend builds.
 
@@ -88,9 +88,16 @@ DATABASE_URL=postgresql://focusflow:focusflow@localhost:5432/focusflow
 
 Standard `postgres://` and `postgresql://` URLs are normalized automatically to `postgresql+psycopg://`.
 
-### Optional: Enable OpenAI
+### Optional: Enable a Real LLM (OpenAI / Gemini / Groq / Ollama)
 
-Set `OPENAI_API_KEY` in `backend/.env` (or pass it to Docker Compose) to upgrade both **Smart Notes AI Summarize** and **AI Productivity Assistant** to OpenAI (`gpt-4o-mini` by default).
+Copy `backend/.env.example` to `backend/.env` and configure **any one** provider (auto-detected via `AI_PROVIDER=auto`):
+
+- **OpenAI:** `OPENAI_API_KEY=...` (`gpt-4o-mini`)
+- **Google Gemini (free tier):** `GEMINI_API_KEY=...` (`gemini-2.0-flash`)
+- **Groq (free tier):** `GROQ_API_KEY=...` (`llama-3.3-70b-versatile`)
+- **Local Ollama:** `OLLAMA_BASE_URL=http://localhost:11434` (`llama3.2`)
+
+Both **Smart Notes AI Summarize** and the **AI Productivity Assistant** (with 12-message multi-turn memory) automatically switch to the configured provider.
 
 ### Run Backend Tests
 

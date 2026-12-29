@@ -26,7 +26,7 @@ import { AppShell } from "@/components/AppShell";
 import { ProgressRing } from "@/components/ProgressRing";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/providers";
-import type { InsightsReport } from "@/lib/types";
+import { formatAIEngineLabel, type InsightsReport } from "@/lib/types";
 
 const PIE_COLORS = ["#6366f1", "#10b981", "#06b6d4", "#f59e0b", "#ec4899", "#8b5cf6"];
 
@@ -116,7 +116,7 @@ export default function InsightsPage() {
                     className="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full"
                     style={{ background: "var(--accent-soft)", color: "var(--accent-hover)" }}
                   >
-                    {report.engine === "openai" ? "Powered by OpenAI" : "Local Smart Analytics Engine"}
+                    Powered by {formatAIEngineLabel(report.engine)}
                   </span>
                   <span
                     className="text-[11px] font-medium tabular-nums px-2.5 py-1 rounded-full inline-flex items-center gap-1"

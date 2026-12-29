@@ -1,14 +1,12 @@
 from collections import defaultdict
 from datetime import date, timedelta
 
-import httpx
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
-from ..ai_engine import current_engine_label
+from ..ai_engine import call_llm_chat
 from ..analytics import compute_habit_out, find_best_day_label, find_peak_hour_label, parse_local_date
 from ..auth import get_current_user
-from ..config import settings
 from ..database import get_db
 from ..models import ChatMessage, FocusSession, Habit, HabitLog, Note, Task, User
 from ..schemas import ChatContextSnapshot, ChatMessageOut, ChatRequest, ChatResponse
@@ -165,39 +163,33 @@ def _local_coach_reply(question: str, user: User, ctx: ChatContextSnapshot, deta
     )
 
 
-async def _openai_reply(question: str, user: User, ctx: ChatContextSnapshot, details: dict) -> tuple[str, str]:
-    if not settings.OPENAI_API_KEY:
-        return _local_coach_reply(question, user, ctx, details), "local-smart"
-
+async def _llm_reply(
+    question: str,
+    recent_history: list[ChatMessage],
+    user: User,
+    ctx: ChatContextSnapshot,
+    details: dict,
+) -> tuple[str, str]:
     system_context = (
         f"You are FocusFlow AI, a concise, practical productivity coach for {user.full_name}.\n"
         f"Live user workspace context:\n"
         f"- Today focus: {ctx.today_focus_minutes}m / {ctx.daily_goal_minutes}m goal\n"
         f"- Weekly focus: {ctx.weekly_focus_minutes}m, peak window: {ctx.peak_window}, best day: {details['best_day']}\n"
         f"- Open tasks: {ctx.open_tasks_count} (high priority: {[t.title for t in details['high_tasks'][:5]]})\n"
+        f"- Overdue tasks: {len(details['overdue_tasks'])}\n"
         f"- Habit streaks: {[(h.name, h.current_streak, h.completed_today) for h in details['habits_out'][:6]]}\n"
         f"- Pinned notes: {[n.title for n in details['notes'] if n.pinned][:5]}\n"
         "Respond concisely in clean Markdown with concrete, actionable guidance."
     )
-    try:
-        async with httpx.AsyncClient(timeout=20.0) as client:
-            resp = await client.post(
-                "https://api.openai.com/v1/chat/completions",
-                headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
-                json={
-                    "model": settings.OPENAI_MODEL,
-                    "messages": [
-                        {"role": "system", "content": system_context},
-                        {"role": "user", "content": question},
-                    ],
-                    "temperature": 0.4,
-                },
-            )
-            resp.raise_for_status()
-            text = resp.json()["choices"][0]["message"]["content"].strip()
-            return text or _local_coach_reply(question, user, ctx, details), "openai"
-    except Exception:
-        return _local_coach_reply(question, user, ctx, details), "local-smart"
+    messages: list[dict[str, str]] = [{"role": "system", "content": system_context}]
+    for msg in recent_history[-12:]:
+        messages.append({"role": msg.role, "content": msg.content})
+    messages.append({"role": "user", "content": question})
+
+    reply, engine = await call_llm_chat(messages, temperature=0.4, timeout=25.0)
+    if reply:
+        return reply, engine
+    return _local_coach_reply(question, user, ctx, details), "local-smart"
 
 
 @router.get("/history", response_model=list[ChatMessageOut])
@@ -221,7 +213,16 @@ async def send_chat_message(
 ):
     prompt = payload.message.strip()
     ctx, details = _build_context(db, current_user)
-    reply_text, engine = await _openai_reply(prompt, current_user, ctx, details)
+    recent_history = (
+        db.query(ChatMessage)
+        .filter(ChatMessage.user_id == current_user.id)
+        .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
+        .limit(12)
+        .all()
+    )
+    recent_history.reverse()
+
+    reply_text, engine = await _llm_reply(prompt, recent_history, current_user, ctx, details)
 
     user_msg = ChatMessage(
         user_id=current_user.id,

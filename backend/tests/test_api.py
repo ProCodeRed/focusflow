@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
@@ -174,6 +175,55 @@ class FocusFlowAPITest(unittest.TestCase):
 
         deleted = self.client.delete(f"/api/tasks/{task_id}", headers=headers)
         self.assertEqual(deleted.status_code, 204)
+
+    def test_multi_provider_and_multiturn_chat_memory(self):
+        headers = self._auth_headers("llm@test.dev", "Secret123!")
+
+        with patch("app.routers.chat.call_llm_chat", new_callable=AsyncMock) as mock_llm:
+            mock_llm.return_value = ("First focused plan.", "gemini")
+            r1 = self.client.post(
+                "/api/chat",
+                headers=headers,
+                json={"message": "Plan my morning"},
+            )
+            self.assertEqual(r1.status_code, 200)
+            self.assertEqual(r1.json()["assistant_message"]["engine"], "gemini")
+
+            mock_llm.return_value = ("Shorter version!", "gemini")
+            r2 = self.client.post(
+                "/api/chat",
+                headers=headers,
+                json={"message": "Make that shorter"},
+            )
+            self.assertEqual(r2.status_code, 200)
+            sent_messages = mock_llm.call_args.args[0]
+            roles = [m["role"] for m in sent_messages]
+            self.assertEqual(roles, ["system", "user", "assistant", "user"])
+            self.assertEqual(sent_messages[1]["content"], "Plan my morning")
+            self.assertEqual(sent_messages[2]["content"], "First focused plan.")
+            self.assertEqual(sent_messages[3]["content"], "Make that shorter")
+
+        from app.ai_engine import resolve_llm_provider
+        from app.config import settings
+
+        orig = (settings.AI_PROVIDER, settings.OPENAI_API_KEY, settings.GEMINI_API_KEY, settings.GROQ_API_KEY, settings.OLLAMA_BASE_URL)
+        try:
+            settings.AI_PROVIDER = "auto"
+            settings.OPENAI_API_KEY = ""
+            settings.GEMINI_API_KEY = "fake-gem-key"
+            settings.GROQ_API_KEY = ""
+            settings.OLLAMA_BASE_URL = ""
+            self.assertEqual(resolve_llm_provider().name, "gemini")
+
+            settings.GEMINI_API_KEY = ""
+            settings.GROQ_API_KEY = "fake-groq-key"
+            self.assertEqual(resolve_llm_provider().name, "groq")
+
+            settings.GROQ_API_KEY = ""
+            settings.OLLAMA_BASE_URL = "http://localhost:11434"
+            self.assertEqual(resolve_llm_provider().name, "ollama")
+        finally:
+            (settings.AI_PROVIDER, settings.OPENAI_API_KEY, settings.GEMINI_API_KEY, settings.GROQ_API_KEY, settings.OLLAMA_BASE_URL) = orig
 
 
 if __name__ == "__main__":

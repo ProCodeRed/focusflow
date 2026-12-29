@@ -14,7 +14,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/providers";
-import type { Note, NoteSummaryResponse } from "@/lib/types";
+import { formatAIEngineLabel, type Note, type NoteSummaryResponse } from "@/lib/types";
 
 const TAGS = ["All", "Engineering", "Strategy", "Meeting", "Learning", "Personal", "General"];
 
@@ -385,7 +385,7 @@ export default function NotesPage() {
                         AI Summary &amp; Extracted Actions
                       </span>
                       <span className="text-[10px] uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-                        {summaryResult.reading_time_minutes} min read
+                        {formatAIEngineLabel(summaryResult.engine)} · {summaryResult.reading_time_minutes} min read
                       </span>
                     </div>
                     <p className="text-xs leading-relaxed" style={{ color: "var(--text)" }}>

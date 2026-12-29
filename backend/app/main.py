@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .ai_engine import current_engine_label
 from .config import settings
 from .database import Base, DATABASE_URL, SessionLocal, engine
 from .routers import auth, chat, dashboard, export, focus, habits, notes, tasks
@@ -44,7 +45,7 @@ def health_check():
         "service": settings.PROJECT_NAME,
         "version": settings.VERSION,
         "database": db_kind,
-        "ai_engine": "openai" if settings.OPENAI_API_KEY else "local-smart",
+        "ai_engine": current_engine_label(),
     }
 
 

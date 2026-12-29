@@ -5,7 +5,7 @@ import { Bot, Send, Sparkles, Trash2, User as UserIcon } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/providers";
-import type { ChatContextSnapshot, ChatMessage } from "@/lib/types";
+import { formatAIEngineLabel, type ChatContextSnapshot, type ChatMessage } from "@/lib/types";
 
 const QUICK_PROMPTS = [
   "Plan my focus blocks for today",
@@ -190,7 +190,7 @@ export default function AssistantPage() {
                       {isUser ? msg.content : renderFormattedText(msg.content)}
                       {!isUser && (
                         <div className="pt-1 text-[10px] uppercase tracking-wider opacity-60">
-                          {msg.engine === "openai" ? "OpenAI" : "Local Smart Coach"}
+                          {formatAIEngineLabel(msg.engine)}
                         </div>
                       )}
                     </div>
