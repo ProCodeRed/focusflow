@@ -93,7 +93,7 @@ Standard `postgres://` and `postgresql://` URLs are normalized automatically to 
 Copy `backend/.env.example` to `backend/.env` and configure **any one** provider (auto-detected via `AI_PROVIDER=auto`):
 
 - **OpenAI:** `OPENAI_API_KEY=...` (`gpt-4o-mini`)
-- **Google Gemini (free tier):** `GEMINI_API_KEY=...` (`gemini-2.0-flash`)
+- **Google Gemini (free tier):** `GEMINI_API_KEY=...` (`gemini-3.5-flash-lite`)
 - **Groq (free tier):** `GROQ_API_KEY=...` (`llama-3.3-70b-versatile`)
 - **Local Ollama:** `OLLAMA_BASE_URL=http://localhost:11434` (`llama3.2`)
 

@@ -86,7 +86,7 @@ async def call_llm_chat(
     *,
     temperature: float = 0.4,
     json_mode: bool = False,
-    timeout: float = 25.0,
+    timeout: float = 35.0,
 ) -> tuple[Optional[str], str]:
     provider = resolve_llm_provider()
     if provider is None:
@@ -236,7 +236,7 @@ async def summarize_note(title: str, content: str) -> NoteSummaryResponse:
         ],
         temperature=0.3,
         json_mode=True,
-        timeout=20.0,
+        timeout=35.0,
     )
     if not raw:
         return _local_summarize(title, content)

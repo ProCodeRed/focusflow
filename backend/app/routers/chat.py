@@ -186,7 +186,7 @@ async def _llm_reply(
         messages.append({"role": msg.role, "content": msg.content})
     messages.append({"role": "user", "content": question})
 
-    reply, engine = await call_llm_chat(messages, temperature=0.4, timeout=25.0)
+    reply, engine = await call_llm_chat(messages, temperature=0.4, timeout=35.0)
     if reply:
         return reply, engine
     return _local_coach_reply(question, user, ctx, details), "local-smart"
